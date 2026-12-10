@@ -456,7 +456,6 @@ static GVariant *create_metadata(UserData *ud)
 
     add_metadata_item_string(ud->mpv, &dict, "media-title", "xesam:title");
     add_metadata_item_string(ud->mpv, &dict, "metadata/by-key/Album", "xesam:album");
-    add_metadata_item_string(ud->mpv, &dict, "metadata/by-key/Genre", "xesam:genre");
 
     /* Musicbrainz metadata mappings
        (https://picard-docs.musicbrainz.org/en/appendices/tag_mapping.html) */
@@ -481,6 +480,7 @@ static GVariant *create_metadata(UserData *ud)
     add_metadata_item_string_list(ud->mpv, &dict, "metadata/by-key/Artist", "xesam:artist");
     add_metadata_item_string_list(ud->mpv, &dict, "metadata/by-key/Album_Artist", "xesam:albumArtist");
     add_metadata_item_string_list(ud->mpv, &dict, "metadata/by-key/Composer", "xesam:composer");
+    add_metadata_item_string_list(ud->mpv, &dict, "metadata/by-key/Genre", "xesam:genre");
 
     add_metadata_item_int(ud->mpv, &dict, "metadata/by-key/Track", "xesam:trackNumber");
     add_metadata_item_int(ud->mpv, &dict, "metadata/by-key/Disc", "xesam:discNumber");
