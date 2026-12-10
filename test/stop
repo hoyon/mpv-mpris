@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# MPRIS Stop: playback stops and goes back to the start of the track, mpv keeps
+# running, and Play starts the track again from the beginning.
+
 pause=1
 
 . ./setup
@@ -7,40 +10,24 @@ pause=1
 status Paused
 check pause true
 
-if [ "$test" = stop ] ; then
-	playerctl stop
-elif [ "$test" = quit ] ; then
-	mpris_quit
-fi
-sleep 2
+playerctl play
+sleep 1
 
-ret_ipc=0
-prop pause > "$input_json"
-cat "$input_json"
-rm -f "$socat_log"
-# Since mpv should be stopped by now and the IPC socket closed by mpv,
-# an error from socat is expected, so redirect it to a log file so that
-# it doesn't hit stderr, as some test systems check that stderr is empty.
-< "$input_json" socat -lf"$socat_log" - "UNIX-CONNECT:$ipc" > "$output_json" ||
-ret_ipc=$?
-cat "$output_json"
-test ! -s "$output_json"
+status Playing
+check pause false
 
-if [ $ret_ipc -eq 0 ] ; then
-	echo 'socat succeeded but it should have failed!' >&2
-	echo 'probably mpv did not stop when asked to!' >&2
-fi
+playerctl stop
+sleep 1
 
-if [ ! -s "$socat_log" ] ; then
-	echo 'socat log should contain an error!' >&2
-else
-	echo 'socat log contains these *expected* errors:'
-	cat "$socat_log"
-fi
+status Stopped
+check pause true
+check time-pos 0
 
-playerctl status 2>&1 > /dev/null |
-grep "^No players \(were \)\?found$"
+playerctl play
+sleep 1
 
-if [ $ret_ipc -eq 0 ] || [ ! -s "$socat_log" ] ; then
-	exit 1
-fi
+status Playing
+check pause false
+
+mpris_quit
+wait %1

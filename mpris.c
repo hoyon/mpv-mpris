@@ -91,6 +91,7 @@ typedef struct UserData
     gboolean seek_expected;
     gboolean idle;
     gboolean paused;
+    gboolean stopped;
     gboolean events_setup;
     int64_t playlist_count;
     int64_t playlist_pos;
@@ -111,6 +112,7 @@ static gboolean setup_mpv_event_sources(UserData *ud);
 static gboolean can_go_next(UserData *ud);
 static gboolean can_go_previous(UserData *ud);
 static gboolean can_play_pause(UserData *ud);
+static GVariant * set_playback_status(UserData *ud);
 
 static gchar *string_to_utf8(gchar *maybe_utf8)
 {
@@ -641,8 +643,18 @@ static void method_call_player(G_GNUC_UNUSED GDBusConnection *connection,
         g_dbus_method_invocation_return_value(invocation, NULL);
 
     } else if (g_strcmp0(method_name, "Stop") == 0) {
-        const char *cmd[] = {"stop", NULL};
-        mpv_command_async(ud->mpv, 0, cmd);
+        // MPRIS: "Calling Play after this should cause playback to start again
+        // from the beginning of the track." mpv's "stop" command clears the
+        // playlist (and quits mpv unless --idle is set), so pause and rewind.
+        if (!ud->idle) {
+            int paused = TRUE;
+            const char *cmd[] = {"seek", "0", "absolute", NULL};
+            ud->stopped = TRUE;
+            mpv_set_property(ud->mpv, "pause", MPV_FORMAT_FLAG, &paused);
+            mpv_command_async(ud->mpv, 0, cmd);
+            g_hash_table_insert(ud->changed_properties, "PlaybackStatus",
+                                g_variant_ref_sink(set_playback_status(ud)));
+        }
         g_dbus_method_invocation_return_value(invocation, NULL);
 
     } else if (g_strcmp0(method_name, "Next") == 0) {
@@ -927,7 +939,7 @@ static gboolean can_play_pause(UserData *ud)
 
 static GVariant * set_playback_status(UserData *ud)
 {
-    if (ud->idle) {
+    if (ud->idle || ud->stopped) {
         ud->status = STATUS_STOPPED;
     } else if (ud->paused) {
         ud->status = STATUS_PAUSED;
@@ -1112,6 +1124,9 @@ static void handle_property_change(const char *name, void *data, UserData *ud)
 
     if (g_strcmp0(name, "pause") == 0) {
         ud->paused = *(int*)data;
+        // a stop lasts until playback resumes, by any means
+        if (!ud->paused)
+            ud->stopped = FALSE;
         prop_name = "PlaybackStatus";
         prop_value = set_playback_status(ud);
 
@@ -1333,6 +1348,7 @@ int mpv_open_cplugin(mpv_handle *mpv)
     ud.seek_expected = FALSE;
     ud.idle = FALSE;
     ud.paused = FALSE;
+    ud.stopped = FALSE;
     ud.shuffle = FALSE;
     char *client_name = mpv_get_property_string(mpv, "audio-client-name");
     ud.client_name = g_strdup(client_name);
