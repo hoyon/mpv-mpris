@@ -6,6 +6,7 @@ tests = \
 	play \
 	play-pause \
 	stop \
+	set-position \
 	quit
 
 .PHONY: \

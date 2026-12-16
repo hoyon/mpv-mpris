@@ -669,12 +669,20 @@ static void method_call_player(G_GNUC_UNUSED GDBusConnection *connection,
     } else if (g_strcmp0(method_name, "SetPosition") == 0) {
         char *object_path;
         double new_position_s;
+        double duration_s = 0;
         int64_t new_position_us;
+        gboolean in_track;
 
         g_variant_get(parameters, "(&ox)", &object_path, &new_position_us);
         new_position_s = ((double)new_position_us) / 1000000.0; // us -> s
 
-        if (g_str_has_prefix(object_path, TRACK_PATH_PREFIX) &&
+        // The spec says to do nothing for positions outside the track
+        in_track = new_position_us >= 0 &&
+            (mpv_get_property(ud->mpv, "duration", MPV_FORMAT_DOUBLE, &duration_s) < 0 ||
+             new_position_s <= duration_s);
+
+        if (in_track &&
+            g_str_has_prefix(object_path, TRACK_PATH_PREFIX) &&
             ud->playlist_pos == g_ascii_strtoll(object_path + strlen(TRACK_PATH_PREFIX),
                                                 NULL, 10)) {
             mpv_set_property(ud->mpv, "time-pos", MPV_FORMAT_DOUBLE, &new_position_s);

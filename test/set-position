@@ -1,0 +1,30 @@
+#!/bin/bash
+
+pause=1
+
+. ./setup
+
+status Paused
+
+set_position () {
+	dbus-send --print-reply --dest="org.mpris.MediaPlayer2.$player" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.SetPosition objpath:/mpv/mpris/Track/0 "int64:$1"
+}
+
+set_position 1000000
+sleep 1
+check time-pos 1
+
+# Positions outside the track must be ignored
+set_position -1000000
+sleep 1
+check time-pos 1
+
+set_position 3600000000
+sleep 1
+status Paused
+check time-pos 1
+
+playerctl play
+sleep 1
+
+wait %1
