@@ -805,7 +805,13 @@ static gboolean set_property_player(G_GNUC_UNUSED GDBusConnection *connection,
 
     } else if (g_strcmp0(property_name, "Rate") == 0) {
         double rate = g_variant_get_double(value);
-        mpv_set_property(ud->mpv, "speed", MPV_FORMAT_DOUBLE, &rate);
+        if (rate == 0) {
+            // The spec says to act as though Pause was called
+            int paused = TRUE;
+            mpv_set_property(ud->mpv, "pause", MPV_FORMAT_FLAG, &paused);
+        } else {
+            mpv_set_property(ud->mpv, "speed", MPV_FORMAT_DOUBLE, &rate);
+        }
 
     } else if (g_strcmp0(property_name, "Shuffle") == 0) {
         int shuffle = g_variant_get_boolean(value);
@@ -820,7 +826,8 @@ static gboolean set_property_player(G_GNUC_UNUSED GDBusConnection *connection,
 
     } else if (g_strcmp0(property_name, "Volume") == 0) {
         double volume = g_variant_get_double(value);
-        volume *= 100;
+        // The spec says to treat negative values as 0
+        volume = volume < 0 ? 0 : volume * 100;
         mpv_set_property(ud->mpv, "volume", MPV_FORMAT_DOUBLE, &volume);
 
     } else {
