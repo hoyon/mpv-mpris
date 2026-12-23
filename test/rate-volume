@@ -1,0 +1,30 @@
+#!/bin/bash
+
+. ./setup
+
+set_property () {
+	dbus-send --print-reply --dest="org.mpris.MediaPlayer2.$player" /org/mpris/MediaPlayer2 org.freedesktop.DBus.Properties.Set string:org.mpris.MediaPlayer2.Player "string:$1" "variant:double:$2"
+}
+
+set_property Volume 0.5
+sleep 1
+check volume 50
+
+# Negative volumes must be set to 0
+set_property Volume -0.5
+sleep 1
+check volume 0
+
+status Playing
+
+# Setting the rate to 0 must pause and leave the speed alone
+set_property Rate 0
+sleep 1
+status Paused
+check pause true
+check speed 1
+
+playerctl play
+sleep 1
+
+wait %1
